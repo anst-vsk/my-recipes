@@ -48,20 +48,27 @@
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
+      transition: background 0.12s, transform 0.12s;
     }
+    .btn:hover { background: var(--accent-dark); }
+    .btn:active { transform: scale(0.96); }
     .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    .btn:active { transform: scale(0.97); }
+    .btn.secondary:hover { background: #f0ece6; }
+
     .icon-btn {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       width: 42px; height: 42px;
-      font-size: 18px;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       padding: 0;
+      color: var(--text);
+      transition: background 0.12s, color 0.12s, transform 0.12s;
     }
-    .icon-btn:active { background: #eee; }
+    .icon-btn svg { display: block; }
+    .icon-btn:hover { background: #f0ece6; color: var(--accent-dark); }
+    .icon-btn:active { background: #e8e3dd; transform: scale(0.94); }
 
     .search-wrap { padding: 4px 16px 8px; }
     .search-wrap input {
@@ -107,7 +114,9 @@
       font-size: 14px;
       cursor: pointer;
       white-space: nowrap;
+      display: flex; align-items: center; gap: 6px;
     }
+    .sort-toggle svg { display: block; }
     .sort-toggle.active { background: var(--text); color: #fff; border-color: var(--text); }
 
     .chip-wrap { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
@@ -350,7 +359,9 @@
       padding: 8px 14px;
       font-size: 15px;
       cursor: pointer;
+      color: var(--text);
     }
+    .back-btn:hover { background: #f0ece6; }
     .detail-actions { display: flex; gap: 10px; margin-top: 16px; }
     .detail-actions .btn { flex: 1; }
     .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
@@ -375,10 +386,22 @@
 <body>
 
   <header>
-    <h1>Мои рецепты</h1>
+    <h1>Cookly</h1>
     <div class="header-actions">
-      <button class="icon-btn" id="backupBtn" title="Сохранить копию">💾</button>
-      <button class="icon-btn" id="restoreBtn" title="Восстановить из файла">📥</button>
+      <button class="icon-btn" id="backupBtn" title="Сохранить копию" aria-label="Сохранить копию">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+          <path d="M12 11v6"/>
+          <path d="M9 14l3 3 3-3"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="restoreBtn" title="Восстановить из файла" aria-label="Восстановить из файла">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <path d="M7 10l5 5 5-5"/>
+          <path d="M12 15V3"/>
+        </svg>
+      </button>
       <button class="btn" id="addBtn">+</button>
     </div>
   </header>
@@ -389,7 +412,14 @@
 
   <div class="filters-row">
     <div class="filters" id="filters"></div>
-    <button class="sort-toggle" id="sortToggle" title="Изменить порядок категорий">⇅</button>
+    <button class="sort-toggle" id="sortToggle" title="Изменить порядок категорий">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 4v16"/>
+        <path d="M4 7l3-3 3 3"/>
+        <path d="M17 20V4"/>
+        <path d="M14 17l3 3 3-3"/>
+      </svg>
+    </button>
   </div>
 
   <div class="grid" id="grid"></div>
@@ -401,7 +431,22 @@
   <div class="detail" id="detail">
     <div class="detail-top">
       <button class="back-btn" id="backBtn">← Назад</button>
-      <button class="icon-btn" id="shareBtn" title="Поделиться PDF">↗</button>
+      <div style="display:flex; gap:8px;">
+        <button class="icon-btn" id="downloadBtn" title="Скачать PDF" aria-label="Скачать PDF">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/>
+            <path d="M7 10l5 5 5-5"/>
+            <path d="M5 21h14"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="shareBtn" title="Поделиться PDF" aria-label="Поделиться PDF">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+            <path d="M16 6l-4-4-4 4"/>
+            <path d="M12 2v13"/>
+          </svg>
+        </button>
+      </div>
     </div>
     <div id="dCategory" class="cat-tag" style="margin-bottom:6px; display:none"></div>
     <h2 id="dTitle"></h2>
@@ -774,12 +819,68 @@
       renderGrid();
     };
 
-    // ---------- PDF (jsPDF) ----------
-    function buildRecipePdf(r) {
+    // ---------- Загрузка шрифта для кириллицы ----------
+    const FONT_CACHE_KEY = 'cookly_font_pt_sans_v1';
+    const FONT_URL_REGULAR = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/ptsans/PT_Sans-Web-Regular.ttf';
+    const FONT_URL_BOLD = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/ptsans/PT_Sans-Web-Bold.ttf';
+    let fontsReadyPromise = null;
+
+    function loadFontsOnce() {
+      if (fontsReadyPromise) return fontsReadyPromise;
+      fontsReadyPromise = (async () => {
+        try {
+          const cached = JSON.parse(localStorage.getItem(FONT_CACHE_KEY) || 'null');
+          if (cached && cached.regular && cached.bold) return cached;
+        } catch {}
+        try {
+          const [regBuf, boldBuf] = await Promise.all([
+            fetch(FONT_URL_REGULAR).then(r => r.arrayBuffer()),
+            fetch(FONT_URL_BOLD).then(r => r.arrayBuffer())
+          ]);
+          const toB64 = (buf) => {
+            let binary = '';
+            const bytes = new Uint8Array(buf);
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+              binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+            }
+            return btoa(binary);
+          };
+          const result = { regular: toB64(regBuf), bold: toB64(boldBuf) };
+          try { localStorage.setItem(FONT_CACHE_KEY, JSON.stringify(result)); } catch {}
+          return result;
+        } catch (e) {
+          console.warn('Не удалось загрузить шрифт для PDF', e);
+          return null;
+        }
+      })();
+      return fontsReadyPromise;
+    }
+
+    // ---------- PDF ----------
+    function sanitizeFileName(name) {
+      return String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'recipe';
+    }
+
+    async function buildRecipePdfAsync(r) {
       const { jsPDF } = window.jspdf;
       const factor = currentFactor(r);
       const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+      let fontName = 'helvetica';
+      const fonts = await loadFontsOnce();
+      if (fonts) {
+        try {
+          doc.addFileToVFS('PTSans-Regular.ttf', fonts.regular);
+          doc.addFont('PTSans-Regular.ttf', 'PTSans', 'normal');
+          doc.addFileToVFS('PTSans-Bold.ttf', fonts.bold);
+          doc.addFont('PTSans-Bold.ttf', 'PTSans', 'bold');
+          fontName = 'PTSans';
+        } catch (e) {
+          console.warn('Не удалось применить шрифт', e);
+        }
+      }
 
       const marginX = 18;
       const pageW = 210;
@@ -787,10 +888,10 @@
       let y = 20;
 
       function addText(text, size, style = 'normal', color = [43,43,43]) {
-        doc.setFont('helvetica', style);
+        doc.setFont(fontName, style === 'italic' ? 'normal' : style);
         doc.setFontSize(size);
         doc.setTextColor(...color);
-        const lines = doc.splitTextToSize(text, maxW);
+        const lines = doc.splitTextToSize(String(text), maxW);
         lines.forEach(line => {
           if (y > 275) { doc.addPage(); y = 20; }
           doc.text(line, marginX, y);
@@ -801,7 +902,7 @@
       addText(r.title, 22, 'bold');
       y += 1;
       if (r.category) { addText(r.category, 11, 'normal', [138,138,138]); y += 1; }
-      if (r.description) { addText(r.description, 12, 'italic', [120,120,120]); }
+      if (r.description) { addText(r.description, 12, 'normal', [120,120,120]); }
       y += 2;
       addText(`Порции: ${fmt(portionsNow)} (изначально ${r.basePortions})`, 12, 'bold', [184,92,63]);
       y += 4;
@@ -811,17 +912,14 @@
       r.ingredients.forEach(ing => {
         const scaled = ing.amount * factor;
         const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
-        const line = `• ${ing.name} — ${value} ${unit}`;
-        addText(line, 12);
+        addText(`• ${ing.name} — ${value} ${unit}`, 12);
       });
 
       if (r.steps && r.steps.length) {
         y += 4;
         addText('Приготовление', 15, 'bold');
         y += 1;
-        r.steps.forEach((s, i) => {
-          addText(`${i + 1}. ${s}`, 12);
-        });
+        r.steps.forEach((s, i) => addText(`${i + 1}. ${s}`, 12));
       }
 
       y += 6;
@@ -830,59 +928,58 @@
       return { doc, fileName: `${sanitizeFileName(r.title)}.pdf` };
     }
 
-    function sanitizeFileName(name) {
-      return String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'recipe';
+    async function getPdfFileAsync(r) {
+      if (!window.jspdf || !window.jspdf.jsPDF) return null;
+      const { doc, fileName } = await buildRecipePdfAsync(r);
+      const blob = doc.output('blob');
+      return { file: new File([blob], fileName, { type: 'application/pdf' }), blob, fileName };
     }
+
+    function downloadBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    document.getElementById('downloadBtn').onclick = async () => {
+      const r = recipes.find(x => x.id === currentRecipeId);
+      if (!r) return;
+      const pdf = await getPdfFileAsync(r);
+      if (!pdf) {
+        showToast('PDF недоступен, открываю печать');
+        fallbackPrint(r);
+        return;
+      }
+      downloadBlob(pdf.blob, pdf.fileName);
+      showToast('PDF скачан');
+    };
 
     document.getElementById('shareBtn').onclick = async () => {
       const r = recipes.find(x => x.id === currentRecipeId);
       if (!r) return;
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        // fallback: открыть печатную версию
-        showToast('Нет PDF-библиотеки, открываю печать');
+      const pdf = await getPdfFileAsync(r);
+      if (!pdf) {
+        showToast('PDF недоступен, открываю печать');
         fallbackPrint(r);
         return;
       }
-      try {
-        const { doc, fileName } = buildRecipePdf(r);
-        const blob = doc.output('blob');
-        const file = new File([blob], fileName, { type: 'application/pdf' });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: r.title });
-        } else if (navigator.share) {
-          // fallback: поделиться хотя бы текстом
-          const text = buildShareText(r);
-          await navigator.share({ title: r.title, text });
-        } else {
-          // крайний fallback: скачать
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url; a.download = fileName;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (navigator.canShare && navigator.canShare({ files: [pdf.file] }) && navigator.share) {
+        try {
+          await navigator.share({ files: [pdf.file], title: r.title });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+          console.warn('Share failed', e);
         }
-      } catch (e) {
-        console.error(e);
-        showToast('Не удалось поделиться');
       }
+      downloadBlob(pdf.blob, pdf.fileName);
+      showToast('PDF скачан');
     };
-
-    function buildShareText(r) {
-      const factor = currentFactor(r);
-      const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
-      let t = `${r.title}\nПорции: ${fmt(portionsNow)}\n\n`;
-      r.ingredients.forEach(ing => {
-        const scaled = ing.amount * factor;
-        const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
-        t += `• ${ing.name}: ${value} ${unit}\n`;
-      });
-      if (r.steps && r.steps.length) {
-        t += `\nПриготовление:\n`;
-        r.steps.forEach((s, i) => { t += `${i + 1}. ${s}\n`; });
-      }
-      return t;
-    }
 
     function fallbackPrint(r) {
       const factor = currentFactor(r);
@@ -927,24 +1024,17 @@
       const fileName = `cookly-backup-${date}.json`;
       const file = new File([blob], fileName, { type: 'application/json' });
 
-      try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        try {
           await navigator.share({ files: [file], title: 'Cookly backup' });
-        } else {
-          // fallback: скачать
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url; a.download = fileName;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showToast('Файл сохранён');
-        }
-      } catch (e) {
-        if (e.name !== 'AbortError') {
-          console.error(e);
-          showToast('Не удалось сохранить');
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+          console.warn('Backup share failed', e);
         }
       }
+      downloadBlob(blob, fileName);
+      showToast('Резервная копия скачана');
     };
 
     document.getElementById('restoreBtn').onclick = () => {
@@ -975,7 +1065,6 @@
             }));
             categoryOrder = Array.isArray(data.categoryOrder) ? data.categoryOrder : [];
           } else {
-            // добавляем, пропуская дубликаты по id
             const existingIds = new Set(recipes.map(r => r.id));
             data.recipes.forEach(r => {
               if (!existingIds.has(r.id)) {
