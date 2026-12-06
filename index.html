@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Cookly" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon.png" />
-  <title>Cookly</title>
+  <title>Мои рецепты</title>
   <style>
     :root {
       --bg: #f7f5f2;
@@ -60,12 +60,18 @@
       background: var(--card);
     }
 
+    .filters-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px 8px;
+    }
     .filters {
       display: flex;
       gap: 8px;
-      padding: 0 16px 8px;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
+      flex: 1;
     }
     .filters::-webkit-scrollbar { display: none; }
     .chip {
@@ -79,6 +85,31 @@
       white-space: nowrap;
     }
     .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sort-toggle {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 7px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sort-toggle.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+    .chip-wrap { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+    .chip-wrap .move {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 28px; height: 28px;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      padding: 0;
+    }
+    .chip-wrap .move:disabled { opacity: 0.35; cursor: default; }
 
     .grid {
       display: grid;
@@ -184,27 +215,19 @@
     }
     .ing-row:last-child { border-bottom: none; }
     .ing-row .ing-name { flex: 1; }
-    .ing-row .amount {
-      font-weight: 600;
-      color: var(--accent-dark);
-      white-space: nowrap;
-    }
+    .ing-row .amount { font-weight: 600; color: var(--accent-dark); white-space: nowrap; }
     .ing-row .recalc-btn {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
-      width: 34px;
-      height: 34px;
+      width: 34px; height: 34px;
       font-size: 15px;
       cursor: pointer;
       color: var(--muted);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
       flex: 0 0 34px;
     }
     .ing-row .recalc-btn:active { background: #eee; }
-    .ing-row .recalc-btn.highlight { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     .steps {
       background: var(--card);
@@ -232,9 +255,7 @@
       color: #fff;
       font-size: 13px;
       font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
     }
 
     .modal {
@@ -270,13 +291,12 @@
     .ing-edit-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
     .ing-edit-row input.ing-name { flex: 2; }
     .ing-edit-row input.ing-amount { flex: 1; width: 70px; }
-    .ing-edit-row select.ing-unit { width: 80px; padding: 10px 6px; }
+    .ing-edit-row select.ing-unit { width: 90px; padding: 10px 6px; }
     .ing-edit-row button {
       background: transparent;
       border: 1px solid var(--border);
       border-radius: 8px;
-      width: 40px;
-      height: 40px;
+      width: 40px; height: 40px;
       font-size: 18px;
       color: var(--muted);
       cursor: pointer;
@@ -296,8 +316,7 @@
       background: transparent;
       border: 1px solid var(--border);
       border-radius: 8px;
-      width: 40px;
-      height: 40px;
+      width: 40px; height: 40px;
       font-size: 18px;
       color: var(--muted);
       cursor: pointer;
@@ -314,13 +333,15 @@
       cursor: pointer;
       margin-bottom: 12px;
     }
+    .detail-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .detail-actions .btn { flex: 1; }
     .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>Мои рецепты</h1>
+    <h1>Cookly</h1>
     <button class="btn" id="addBtn">+ Рецепт</button>
   </header>
 
@@ -328,7 +349,10 @@
     <input id="searchInput" type="search" placeholder="Поиск по названию или ингредиенту..." />
   </div>
 
-  <div class="filters" id="filters"></div>
+  <div class="filters-row">
+    <div class="filters" id="filters"></div>
+    <button class="sort-toggle" id="sortToggle" title="Изменить порядок категорий">⇅</button>
+  </div>
 
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">
@@ -365,7 +389,10 @@
       <div class="steps" id="dSteps"></div>
     </div>
 
-    <div style="margin-top:16px; display:flex; gap:10px;">
+    <div class="detail-actions">
+      <button class="btn" id="pdfBtn">📄 Поделиться PDF</button>
+    </div>
+    <div class="detail-actions">
       <button class="btn secondary" id="editBtn" style="flex:1">Редактировать</button>
       <button class="btn secondary" id="deleteBtn" style="flex:1; color:#c0392b">Удалить</button>
     </div>
@@ -412,13 +439,16 @@
   <script>
     // ---------- Хранилище ----------
     const STORAGE_KEY = 'my_recipes_v2';
+    const ORDER_KEY = 'category_order_v1';
     const UNITS = ['г', 'мл', 'шт', 'ст.л.', 'ч.л.', 'щепотка', 'стакан'];
     let recipes = [];
+    let categoryOrder = [];
     let editingId = null;
     let currentRecipeId = null;
     let activeCategory = 'Все';
     let searchQuery = '';
-    let overrideFactor = null; // пересчёт от ингредиента
+    let overrideFactor = null;
+    let sortMode = false;
 
     function load() {
       try {
@@ -429,8 +459,11 @@
           steps: r.steps || []
         }));
       } catch { recipes = []; }
+      try { categoryOrder = JSON.parse(localStorage.getItem(ORDER_KEY)) || []; }
+      catch { categoryOrder = []; }
     }
     function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes)); }
+    function saveOrder() { localStorage.setItem(ORDER_KEY, JSON.stringify(categoryOrder)); }
 
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({
@@ -438,29 +471,75 @@
       }[c]));
     }
 
-    // ---------- Фильтры и поиск ----------
-    function getCategories() {
+    // ---------- Категории и порядок ----------
+    function getCategoriesFromRecipes() {
       const set = new Set();
       recipes.forEach(r => { if (r.category) set.add(r.category); });
-      return ['Все', ...Array.from(set)];
+      return Array.from(set);
+    }
+
+    function getOrderedCategories() {
+      // Синхронизируем: убираем исчезнувшие, добавляем новые в конец
+      const existing = getCategoriesFromRecipes();
+      const ordered = categoryOrder.filter(c => existing.includes(c));
+      existing.forEach(c => { if (!ordered.includes(c)) ordered.push(c); });
+      categoryOrder = ordered;
+      saveOrder();
+      return ordered;
     }
 
     function renderFilters() {
       const wrap = document.getElementById('filters');
-      const cats = getCategories();
-      if (!cats.includes(activeCategory)) activeCategory = 'Все';
+      const cats = getOrderedCategories();
+      const all = ['Все', ...cats];
+      if (!all.includes(activeCategory)) activeCategory = 'Все';
+
       wrap.innerHTML = '';
-      cats.forEach(c => {
+      all.forEach((c, idx) => {
+        const wrapEl = document.createElement('div');
+        wrapEl.className = 'chip-wrap';
+
+        if (sortMode && c !== 'Все') {
+          const up = document.createElement('button');
+          up.className = 'move';
+          up.textContent = '↑';
+          up.disabled = idx === 1;
+          up.onclick = (e) => { e.stopPropagation(); moveCategory(c, -1); };
+          wrapEl.appendChild(up);
+        }
+
         const chip = document.createElement('div');
         chip.className = 'chip' + (c === activeCategory ? ' active' : '');
         chip.textContent = c;
         chip.onclick = () => {
+          if (sortMode) return;
           activeCategory = c;
           renderFilters();
           renderGrid();
         };
-        wrap.appendChild(chip);
+        wrapEl.appendChild(chip);
+
+        if (sortMode && c !== 'Все') {
+          const down = document.createElement('button');
+          down.className = 'move';
+          down.textContent = '↓';
+          down.disabled = idx === all.length - 1;
+          down.onclick = (e) => { e.stopPropagation(); moveCategory(c, 1); };
+          wrapEl.appendChild(down);
+        }
+
+        wrap.appendChild(wrapEl);
       });
+    }
+
+    function moveCategory(cat, dir) {
+      const idx = categoryOrder.indexOf(cat);
+      if (idx < 0) return;
+      const swap = idx + dir;
+      if (swap < 0 || swap >= categoryOrder.length) return;
+      [categoryOrder[idx], categoryOrder[swap]] = [categoryOrder[swap], categoryOrder[idx]];
+      saveOrder();
+      renderFilters();
     }
 
     function matchesSearch(r) {
@@ -561,7 +640,6 @@
 
     function renderHint(r) {
       if (overrideFactor != null) {
-        const newPortions = (r.basePortions * overrideFactor);
         recalcHint.style.display = 'block';
         recalcHint.innerHTML = `Пересчёт от ингредиента: коэффициент ×${fmt(overrideFactor)}.
           <span class="reset-link" id="resetRecalc">Сбросить</span>`;
@@ -591,7 +669,6 @@
       renderAll(r);
     }
 
-    // Автоматический перевод единиц: г→кг, мл→л
     function formatAmountWithUnit(amount, unit) {
       const u = (unit || '').trim().toLowerCase();
       if (u === 'г' || u === 'g' || u === 'гр') {
@@ -626,7 +703,6 @@
       });
     }
 
-    // Изменение порций вручную — сбрасываем override
     portionsInput.addEventListener('input', () => {
       const r = recipes.find(x => x.id === currentRecipeId);
       if (!r) return;
@@ -666,6 +742,68 @@
       renderGrid();
     };
 
+    // ---------- PDF через печать ----------
+    document.getElementById('pdfBtn').onclick = () => {
+      const r = recipes.find(x => x.id === currentRecipeId);
+      if (!r) return;
+      const factor = currentFactor(r);
+      const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
+
+      // Формируем печатную HTML-версию
+      const ingRows = r.ingredients.map(ing => {
+        const scaled = ing.amount * factor;
+        const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
+        return `<tr>
+          <td>${escapeHtml(ing.name)}</td>
+          <td style="text-align:right; white-space:nowrap;">${value} ${escapeHtml(unit)}</td>
+        </tr>`;
+      }).join('');
+
+      const stepsHtml = (r.steps && r.steps.length)
+        ? `<h2>Приготовление</h2>
+           <ol>${r.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
+        : '';
+
+      const html = `<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>${escapeHtml(r.title)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2b2b2b; max-width: 700px; margin: 24px auto; padding: 0 20px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .cat { display: inline-block; font-size: 12px; background: #f0ece6; border-radius: 10px; padding: 3px 10px; color: #777; margin-bottom: 12px; }
+  .desc { color: #777; font-size: 14px; margin-bottom: 16px; }
+  .portions { font-size: 14px; color: #b85c3f; font-weight: 600; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 22px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 8px 4px; border-bottom: 1px solid #eee; }
+  ol { padding-left: 22px; font-size: 15px; line-height: 1.5; }
+  ol li { margin-bottom: 8px; }
+  .footer { margin-top: 28px; font-size: 12px; color: #bbb; text-align: center; }
+  @media print {
+    body { margin: 0; }
+  }
+</style></head><body>
+  <h1>${escapeHtml(r.title)}</h1>
+  ${r.category ? `<div class="cat">${escapeHtml(r.category)}</div>` : ''}
+  ${r.description ? `<div class="desc">${escapeHtml(r.description)}</div>` : ''}
+  <div class="portions">Порции: ${fmt(portionsNow)} (изначально ${r.basePortions})</div>
+  <h2>Ингредиенты</h2>
+  <table>${ingRows}</table>
+  ${stepsHtml}
+  <div class="footer">Cookly</div>
+  <script>
+    window.onload = function() {
+      setTimeout(function(){ window.print(); }, 250);
+    };
+  <\/script>
+</body></html>`;
+
+      const w = window.open('', '_blank');
+      if (!w) { alert('Разрешите всплывающие окна для этого сайта, чтобы создать PDF'); return; }
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+    };
+
     // ---------- Модалка ----------
     const modal = document.getElementById('modal');
     const modalTitle = document.getElementById('modalTitle');
@@ -695,7 +833,7 @@
     }
 
     function renderCategoryDatalist() {
-      const cats = getCategories().filter(c => c !== 'Все');
+      const cats = getOrderedCategories();
       categoryList.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
     }
 
@@ -771,6 +909,7 @@
         recipes.push({ id: 'r_' + Date.now(), ...data });
       }
       save();
+      getOrderedCategories(); // синхронизировать порядок с новыми категориями
       modal.classList.remove('open');
       renderFilters();
       renderGrid();
@@ -790,6 +929,13 @@
       searchQuery = e.target.value.trim();
       renderGrid();
     });
+
+    // ---------- Сортировка категорий ----------
+    document.getElementById('sortToggle').onclick = () => {
+      sortMode = !sortMode;
+      document.getElementById('sortToggle').classList.toggle('active', sortMode);
+      renderFilters();
+    };
 
     // ---------- Старт ----------
     load();
