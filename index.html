@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cookly" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <title>Cookly</title>
+  <style>
+    :root {
+      --bg: #f7f5f2;
+      --card: #ffffff;
+      --text: #2b2b2b;
+      --muted: #8a8a8a;
+      --accent: #d97757;
+      --accent-dark: #b85c3f;
+      --border: #e8e3dd;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+      padding-top: env(safe-area-inset-top);
+    }
+    header {
+      padding: 18px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    header h1 { font-size: 24px; margin: 0; }
+    .btn {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn:active { transform: scale(0.97); }
+
+    .search-wrap { padding: 4px 16px 8px; }
+    .search-wrap input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 16px;
+      background: var(--card);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      padding: 0 16px 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 7px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+      padding: 12px 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.1s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card:active { transform: scale(0.98); }
+    .card h3 { margin: 0; font-size: 16px; line-height: 1.3; }
+    .card .meta { font-size: 13px; color: var(--muted); }
+    .card .cat-tag {
+      display: inline-block;
+      font-size: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 10px;
+      color: var(--muted);
+      align-self: flex-start;
+    }
+
+    .detail {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 10;
+      overflow-y: auto;
+      padding: 16px;
+      padding-top: calc(16px + env(safe-area-inset-top));
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+      display: none;
+    }
+    .detail.open { display: block; }
+    .detail h2 { margin: 8px 0 4px; font-size: 22px; }
+    .detail .desc { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+
+    .portions-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .portions-box label { font-size: 15px; font-weight: 600; }
+    .portions-box input {
+      width: 90px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      text-align: center;
+    }
+    .preset-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .preset {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .preset:active { background: #eee; }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 8px;
+      line-height: 1.4;
+    }
+    .hint .reset-link { color: var(--accent-dark); cursor: pointer; text-decoration: underline; }
+
+    .section-title { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
+
+    .ingredients {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .ing-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      gap: 10px;
+    }
+    .ing-row:last-child { border-bottom: none; }
+    .ing-row .ing-name { flex: 1; }
+    .ing-row .amount {
+      font-weight: 600;
+      color: var(--accent-dark);
+      white-space: nowrap;
+    }
+    .ing-row .recalc-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 34px;
+      height: 34px;
+      font-size: 15px;
+      cursor: pointer;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 34px;
+    }
+    .ing-row .recalc-btn:active { background: #eee; }
+    .ing-row .recalc-btn.highlight { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .steps {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px 0;
+      counter-reset: step;
+    }
+    .step-row {
+      display: flex;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .step-row:last-child { border-bottom: none; }
+    .step-row::before {
+      counter-increment: step;
+      content: counter(step);
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 20;
+      display: none;
+      align-items: flex-end;
+    }
+    .modal.open { display: flex; }
+    .modal-content {
+      background: var(--card);
+      width: 100%;
+      border-radius: 20px 20px 0 0;
+      padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .modal-content h2 { margin: 0 0 14px; font-size: 20px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .field textarea { resize: vertical; min-height: 70px; }
+    .ing-edit-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .ing-edit-row input.ing-name { flex: 2; }
+    .ing-edit-row input.ing-amount { flex: 1; width: 70px; }
+    .ing-edit-row select.ing-unit { width: 80px; padding: 10px 6px; }
+    .ing-edit-row button {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      font-size: 18px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .step-edit-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+    .step-edit-row textarea {
+      flex: 1;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .step-edit-row button {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      font-size: 18px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .modal-actions .btn { flex: 1; }
+
+    .back-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 15px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Мои рецепты</h1>
+    <button class="btn" id="addBtn">+ Рецепт</button>
+  </header>
+
+  <div class="search-wrap">
+    <input id="searchInput" type="search" placeholder="Поиск по названию или ингредиенту..." />
+  </div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    Ничего не найдено.<br />Измените запрос или добавьте рецепт.
+  </div>
+
+  <!-- Детальный экран -->
+  <div class="detail" id="detail">
+    <button class="back-btn" id="backBtn">← Назад</button>
+    <div id="dCategory" class="cat-tag" style="margin-bottom:6px; display:none"></div>
+    <h2 id="dTitle"></h2>
+    <div class="desc" id="dDesc"></div>
+
+    <div class="portions-box">
+      <div style="flex:1; min-width:180px;">
+        <label>Порции</label>
+        <div class="preset-row">
+          <span class="preset" data-mult="0.5">×0.5</span>
+          <span class="preset" data-mult="1">×1</span>
+          <span class="preset" data-mult="2">×2</span>
+          <span class="preset" data-mult="3">×3</span>
+        </div>
+      </div>
+      <input type="number" id="portionsInput" min="0.1" step="0.1" value="1" />
+    </div>
+
+    <p class="hint" id="recalcHint" style="display:none"></p>
+
+    <div class="section-title">Ингредиенты</div>
+    <div class="ingredients" id="dIngredients"></div>
+
+    <div id="stepsSection" style="display:none">
+      <div class="section-title">Приготовление</div>
+      <div class="steps" id="dSteps"></div>
+    </div>
+
+    <div style="margin-top:16px; display:flex; gap:10px;">
+      <button class="btn secondary" id="editBtn" style="flex:1">Редактировать</button>
+      <button class="btn secondary" id="deleteBtn" style="flex:1; color:#c0392b">Удалить</button>
+    </div>
+  </div>
+
+  <!-- Модалка добавления/редактирования -->
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <h2 id="modalTitle">Новый рецепт</h2>
+      <div class="field">
+        <label>Название</label>
+        <input id="fTitle" placeholder="Например, Паста карбонара" />
+      </div>
+      <div class="field">
+        <label>Категория</label>
+        <input id="fCategory" placeholder="Завтрак, Обед, Десерт..." list="categoryList" />
+        <datalist id="categoryList"></datalist>
+      </div>
+      <div class="field">
+        <label>Краткое описание (необязательно)</label>
+        <textarea id="fDesc" placeholder="Пара слов о рецепте"></textarea>
+      </div>
+      <div class="field">
+        <label>Исходное количество порций</label>
+        <input id="fBasePortions" type="number" min="0.1" step="0.1" value="2" />
+      </div>
+      <div class="field">
+        <label>Ингредиенты</label>
+        <div id="ingEditList"></div>
+        <button class="btn secondary" id="addIngBtn" style="width:100%; margin-top:6px">+ Ингредиент</button>
+      </div>
+      <div class="field">
+        <label>Шаги приготовления</label>
+        <div id="stepEditList"></div>
+        <button class="btn secondary" id="addStepBtn" style="width:100%; margin-top:6px">+ Шаг</button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn secondary" id="cancelBtn">Отмена</button>
+        <button class="btn" id="saveBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Хранилище ----------
+    const STORAGE_KEY = 'my_recipes_v2';
+    const UNITS = ['г', 'мл', 'шт', 'ст.л.', 'ч.л.', 'щепотка', 'стакан'];
+    let recipes = [];
+    let editingId = null;
+    let currentRecipeId = null;
+    let activeCategory = 'Все';
+    let searchQuery = '';
+    let overrideFactor = null; // пересчёт от ингредиента
+
+    function load() {
+      try {
+        recipes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        recipes = recipes.map(r => ({
+          ...r,
+          category: r.category || '',
+          steps: r.steps || []
+        }));
+      } catch { recipes = []; }
+    }
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes)); }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+
+    // ---------- Фильтры и поиск ----------
+    function getCategories() {
+      const set = new Set();
+      recipes.forEach(r => { if (r.category) set.add(r.category); });
+      return ['Все', ...Array.from(set)];
+    }
+
+    function renderFilters() {
+      const wrap = document.getElementById('filters');
+      const cats = getCategories();
+      if (!cats.includes(activeCategory)) activeCategory = 'Все';
+      wrap.innerHTML = '';
+      cats.forEach(c => {
+        const chip = document.createElement('div');
+        chip.className = 'chip' + (c === activeCategory ? ' active' : '');
+        chip.textContent = c;
+        chip.onclick = () => {
+          activeCategory = c;
+          renderFilters();
+          renderGrid();
+        };
+        wrap.appendChild(chip);
+      });
+    }
+
+    function matchesSearch(r) {
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      if ((r.title || '').toLowerCase().includes(q)) return true;
+      if ((r.category || '').toLowerCase().includes(q)) return true;
+      return r.ingredients.some(i => (i.name || '').toLowerCase().includes(q));
+    }
+    function matchesCategory(r) {
+      if (activeCategory === 'Все') return true;
+      return r.category === activeCategory;
+    }
+
+    // ---------- Сетка ----------
+    const grid = document.getElementById('grid');
+    const emptyEl = document.getElementById('empty');
+
+    function renderGrid() {
+      grid.innerHTML = '';
+      const list = recipes.filter(r => matchesCategory(r) && matchesSearch(r));
+      if (list.length === 0) { emptyEl.style.display = 'block'; return; }
+      emptyEl.style.display = 'none';
+      list.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          ${r.category ? `<span class="cat-tag">${escapeHtml(r.category)}</span>` : ''}
+          <h3>${escapeHtml(r.title)}</h3>
+          <div class="meta">${r.basePortions} порц. · ${r.ingredients.length} ингр.</div>
+          ${r.description ? `<div class="meta">${escapeHtml(r.description)}</div>` : ''}
+        `;
+        card.onclick = () => openDetail(r.id);
+        grid.appendChild(card);
+      });
+    }
+
+    // ---------- Детальный экран ----------
+    const detail = document.getElementById('detail');
+    const dTitle = document.getElementById('dTitle');
+    const dDesc = document.getElementById('dDesc');
+    const dCategory = document.getElementById('dCategory');
+    const dIngredients = document.getElementById('dIngredients');
+    const dSteps = document.getElementById('dSteps');
+    const stepsSection = document.getElementById('stepsSection');
+    const portionsInput = document.getElementById('portionsInput');
+    const recalcHint = document.getElementById('recalcHint');
+
+    function openDetail(id) {
+      currentRecipeId = id;
+      overrideFactor = null;
+      const r = recipes.find(x => x.id === id);
+      if (!r) return;
+      dTitle.textContent = r.title;
+      dDesc.textContent = r.description || '';
+      if (r.category) {
+        dCategory.style.display = 'inline-block';
+        dCategory.textContent = r.category;
+      } else {
+        dCategory.style.display = 'none';
+      }
+      portionsInput.value = r.basePortions;
+      renderAll(r);
+      renderSteps(r);
+      detail.classList.add('open');
+      detail.scrollTop = 0;
+    }
+
+    function currentFactor(r) {
+      if (overrideFactor != null) return overrideFactor;
+      const val = parseFloat(portionsInput.value);
+      if (isNaN(val) || val <= 0) return 1;
+      return val / r.basePortions;
+    }
+
+    function renderAll(r) {
+      renderIngredients(r);
+      renderHint(r);
+    }
+
+    function renderIngredients(r) {
+      const factor = currentFactor(r);
+      dIngredients.innerHTML = '';
+      r.ingredients.forEach((ing, idx) => {
+        const scaled = ing.amount * factor;
+        const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
+        const row = document.createElement('div');
+        row.className = 'ing-row';
+        row.innerHTML = `
+          <span class="ing-name">${escapeHtml(ing.name)}</span>
+          <span class="amount">${value} ${escapeHtml(unit)}</span>
+          <button class="recalc-btn" data-idx="${idx}" title="Пересчитать от этого ингредиента">↻</button>
+        `;
+        row.querySelector('.recalc-btn').onclick = () => promptRecalcFromIngredient(r, idx);
+        dIngredients.appendChild(row);
+      });
+    }
+
+    function renderHint(r) {
+      if (overrideFactor != null) {
+        const newPortions = (r.basePortions * overrideFactor);
+        recalcHint.style.display = 'block';
+        recalcHint.innerHTML = `Пересчёт от ингредиента: коэффициент ×${fmt(overrideFactor)}.
+          <span class="reset-link" id="resetRecalc">Сбросить</span>`;
+        document.getElementById('resetRecalc').onclick = () => {
+          overrideFactor = null;
+          portionsInput.value = r.basePortions;
+          renderAll(r);
+        };
+      } else {
+        recalcHint.style.display = 'none';
+      }
+    }
+
+    function promptRecalcFromIngredient(r, idx) {
+      const ing = r.ingredients[idx];
+      const base = ing.amount;
+      const input = prompt(
+        `Сколько у вас есть «${ing.name}»? (${base} ${ing.unit} в исходном рецепте)`,
+        base
+      );
+      if (input === null) return;
+      const val = parseFloat(String(input).replace(',', '.'));
+      if (isNaN(val) || val <= 0) { alert('Введите положительное число'); return; }
+      overrideFactor = val / base;
+      const newPortions = r.basePortions * overrideFactor;
+      portionsInput.value = Math.round(newPortions * 100) / 100;
+      renderAll(r);
+    }
+
+    // Автоматический перевод единиц: г→кг, мл→л
+    function formatAmountWithUnit(amount, unit) {
+      const u = (unit || '').trim().toLowerCase();
+      if (u === 'г' || u === 'g' || u === 'гр') {
+        if (amount >= 1000) return { value: fmt(amount / 1000), unit: 'кг' };
+        return { value: fmt(amount), unit: 'г' };
+      }
+      if (u === 'мл' || u === 'ml') {
+        if (amount >= 1000) return { value: fmt(amount / 1000), unit: 'л' };
+        return { value: fmt(amount), unit: 'мл' };
+      }
+      return { value: fmt(amount), unit: unit };
+    }
+
+    function fmt(n) {
+      if (n === 0) return '0';
+      const rounded = Math.round(n * 100) / 100;
+      return String(rounded).replace('.', ',');
+    }
+
+    function renderSteps(r) {
+      if (!r.steps || r.steps.length === 0) {
+        stepsSection.style.display = 'none';
+        return;
+      }
+      stepsSection.style.display = 'block';
+      dSteps.innerHTML = '';
+      r.steps.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'step-row';
+        row.innerHTML = `<span>${escapeHtml(s)}</span>`;
+        dSteps.appendChild(row);
+      });
+    }
+
+    // Изменение порций вручную — сбрасываем override
+    portionsInput.addEventListener('input', () => {
+      const r = recipes.find(x => x.id === currentRecipeId);
+      if (!r) return;
+      overrideFactor = null;
+      let val = parseFloat(portionsInput.value);
+      if (isNaN(val) || val <= 0) return;
+      renderAll(r);
+    });
+
+    document.querySelectorAll('.preset').forEach(el => {
+      el.onclick = () => {
+        const r = recipes.find(x => x.id === currentRecipeId);
+        if (!r) return;
+        overrideFactor = null;
+        const mult = parseFloat(el.dataset.mult);
+        const newPortions = r.basePortions * mult;
+        portionsInput.value = newPortions;
+        renderAll(r);
+      };
+    });
+
+    document.getElementById('backBtn').onclick = () => {
+      detail.classList.remove('open');
+      currentRecipeId = null;
+      overrideFactor = null;
+    };
+
+    document.getElementById('deleteBtn').onclick = () => {
+      if (!currentRecipeId) return;
+      if (!confirm('Удалить этот рецепт?')) return;
+      recipes = recipes.filter(x => x.id !== currentRecipeId);
+      save();
+      detail.classList.remove('open');
+      currentRecipeId = null;
+      overrideFactor = null;
+      renderFilters();
+      renderGrid();
+    };
+
+    // ---------- Модалка ----------
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+    const fTitle = document.getElementById('fTitle');
+    const fCategory = document.getElementById('fCategory');
+    const fDesc = document.getElementById('fDesc');
+    const fBasePortions = document.getElementById('fBasePortions');
+    const ingEditList = document.getElementById('ingEditList');
+    const stepEditList = document.getElementById('stepEditList');
+    const categoryList = document.getElementById('categoryList');
+
+    function openModal(recipe) {
+      editingId = recipe ? recipe.id : null;
+      modalTitle.textContent = recipe ? 'Редактировать рецепт' : 'Новый рецепт';
+      fTitle.value = recipe ? recipe.title : '';
+      fCategory.value = recipe ? (recipe.category || '') : '';
+      fDesc.value = recipe ? (recipe.description || '') : '';
+      fBasePortions.value = recipe ? recipe.basePortions : 2;
+      ingEditList.innerHTML = '';
+      stepEditList.innerHTML = '';
+      const ings = recipe ? recipe.ingredients : [{ name: '', amount: '', unit: 'г' }];
+      ings.forEach(ing => addIngRow(ing));
+      const steps = recipe ? (recipe.steps || []) : [];
+      steps.forEach(s => addStepRow(s));
+      renderCategoryDatalist();
+      modal.classList.add('open');
+    }
+
+    function renderCategoryDatalist() {
+      const cats = getCategories().filter(c => c !== 'Все');
+      categoryList.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
+
+    function addIngRow(ing = { name: '', amount: '', unit: 'г' }) {
+      const row = document.createElement('div');
+      row.className = 'ing-edit-row';
+      const unitOptions = UNITS.map(u =>
+        `<option value="${escapeHtml(u)}" ${u === ing.unit ? 'selected' : ''}>${escapeHtml(u)}</option>`
+      ).join('');
+      row.innerHTML = `
+        <input class="ing-name" placeholder="Ингредиент" value="${escapeHtml(ing.name || '')}" />
+        <input class="ing-amount" type="number" step="0.1" placeholder="Кол-во" value="${ing.amount || ''}" />
+        <select class="ing-unit">${unitOptions}</select>
+        <button type="button" class="remove-ing">×</button>
+      `;
+      row.querySelector('.remove-ing').onclick = () => row.remove();
+      ingEditList.appendChild(row);
+    }
+
+    function addStepRow(text = '') {
+      const row = document.createElement('div');
+      row.className = 'step-edit-row';
+      row.innerHTML = `
+        <textarea placeholder="Описание шага">${escapeHtml(text)}</textarea>
+        <button type="button" class="remove-step">×</button>
+      `;
+      row.querySelector('.remove-step').onclick = () => row.remove();
+      stepEditList.appendChild(row);
+    }
+
+    document.getElementById('addIngBtn').onclick = () => addIngRow();
+    document.getElementById('addStepBtn').onclick = () => addStepRow();
+
+    document.getElementById('cancelBtn').onclick = () => {
+      modal.classList.remove('open');
+    };
+
+    document.getElementById('saveBtn').onclick = () => {
+      const title = fTitle.value.trim();
+      if (!title) { alert('Введите название'); return; }
+      const basePortions = parseFloat(fBasePortions.value);
+      if (isNaN(basePortions) || basePortions <= 0) { alert('Порции должны быть больше 0'); return; }
+
+      const ingredients = [];
+      ingEditList.querySelectorAll('.ing-edit-row').forEach(row => {
+        const name = row.querySelector('.ing-name').value.trim();
+        const amount = parseFloat(row.querySelector('.ing-amount').value);
+        const unit = row.querySelector('.ing-unit').value;
+        if (!name || isNaN(amount)) return;
+        ingredients.push({ name, amount, unit });
+      });
+      if (ingredients.length === 0) { alert('Добавьте хотя бы один ингредиент'); return; }
+
+      const steps = [];
+      stepEditList.querySelectorAll('.step-edit-row textarea').forEach(t => {
+        const v = t.value.trim();
+        if (v) steps.push(v);
+      });
+
+      const data = {
+        title,
+        category: fCategory.value.trim(),
+        description: fDesc.value.trim(),
+        basePortions,
+        ingredients,
+        steps
+      };
+
+      if (editingId) {
+        const idx = recipes.findIndex(x => x.id === editingId);
+        if (idx >= 0) recipes[idx] = { ...recipes[idx], ...data };
+      } else {
+        recipes.push({ id: 'r_' + Date.now(), ...data });
+      }
+      save();
+      modal.classList.remove('open');
+      renderFilters();
+      renderGrid();
+
+      if (editingId && currentRecipeId === editingId) {
+        openDetail(editingId);
+      }
+    };
+
+    document.getElementById('addBtn').onclick = () => openModal(null);
+    document.getElementById('editBtn').onclick = () => {
+      const r = recipes.find(x => x.id === currentRecipeId);
+      if (r) openModal(r);
+    };
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderGrid();
+    });
+
+    // ---------- Старт ----------
+    load();
+    renderFilters();
+    renderGrid();
+  </script>
+</body>
+</html>
