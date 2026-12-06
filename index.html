@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="Cookly" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon.png" />
-  <title>Мои рецепты</title>
+  <title>Cookly</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
       --bg: #f7f5f2;
@@ -37,6 +38,7 @@
       gap: 10px;
     }
     header h1 { font-size: 24px; margin: 0; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
     .btn {
       border: none;
       background: var(--accent);
@@ -49,6 +51,17 @@
     }
     .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     .btn:active { transform: scale(0.97); }
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 42px; height: 42px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0;
+    }
+    .icon-btn:active { background: #eee; }
 
     .search-wrap { padding: 4px 16px 8px; }
     .search-wrap input {
@@ -154,6 +167,12 @@
       display: none;
     }
     .detail.open { display: block; }
+    .detail-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
     .detail h2 { margin: 8px 0 4px; font-size: 22px; }
     .detail .desc { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
 
@@ -331,18 +350,37 @@
       padding: 8px 14px;
       font-size: 15px;
       cursor: pointer;
-      margin-bottom: 12px;
     }
     .detail-actions { display: flex; gap: 10px; margin-top: 16px; }
     .detail-actions .btn { flex: 1; }
     .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
 
   <header>
     <h1>Cookly</h1>
-    <button class="btn" id="addBtn">+ Рецепт</button>
+    <div class="header-actions">
+      <button class="icon-btn" id="backupBtn" title="Сохранить копию">💾</button>
+      <button class="icon-btn" id="restoreBtn" title="Восстановить из файла">📥</button>
+      <button class="btn" id="addBtn">+</button>
+    </div>
   </header>
 
   <div class="search-wrap">
@@ -361,7 +399,10 @@
 
   <!-- Детальный экран -->
   <div class="detail" id="detail">
-    <button class="back-btn" id="backBtn">← Назад</button>
+    <div class="detail-top">
+      <button class="back-btn" id="backBtn">← Назад</button>
+      <button class="icon-btn" id="shareBtn" title="Поделиться PDF">↗</button>
+    </div>
     <div id="dCategory" class="cat-tag" style="margin-bottom:6px; display:none"></div>
     <h2 id="dTitle"></h2>
     <div class="desc" id="dDesc"></div>
@@ -389,9 +430,6 @@
       <div class="steps" id="dSteps"></div>
     </div>
 
-    <div class="detail-actions">
-      <button class="btn" id="pdfBtn">📄 Поделиться PDF</button>
-    </div>
     <div class="detail-actions">
       <button class="btn secondary" id="editBtn" style="flex:1">Редактировать</button>
       <button class="btn secondary" id="deleteBtn" style="flex:1; color:#c0392b">Удалить</button>
@@ -436,6 +474,9 @@
     </div>
   </div>
 
+  <input type="file" id="restoreFile" accept="application/json,.json" style="display:none" />
+  <div class="toast" id="toast"></div>
+
   <script>
     // ---------- Хранилище ----------
     const STORAGE_KEY = 'my_recipes_v2';
@@ -471,15 +512,20 @@
       }[c]));
     }
 
-    // ---------- Категории и порядок ----------
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ---------- Категории ----------
     function getCategoriesFromRecipes() {
       const set = new Set();
       recipes.forEach(r => { if (r.category) set.add(r.category); });
       return Array.from(set);
     }
-
     function getOrderedCategories() {
-      // Синхронизируем: убираем исчезнувшие, добавляем новые в конец
       const existing = getCategoriesFromRecipes();
       const ordered = categoryOrder.filter(c => existing.includes(c));
       existing.forEach(c => { if (!ordered.includes(c)) ordered.push(c); });
@@ -493,12 +539,10 @@
       const cats = getOrderedCategories();
       const all = ['Все', ...cats];
       if (!all.includes(activeCategory)) activeCategory = 'Все';
-
       wrap.innerHTML = '';
       all.forEach((c, idx) => {
         const wrapEl = document.createElement('div');
         wrapEl.className = 'chip-wrap';
-
         if (sortMode && c !== 'Все') {
           const up = document.createElement('button');
           up.className = 'move';
@@ -507,7 +551,6 @@
           up.onclick = (e) => { e.stopPropagation(); moveCategory(c, -1); };
           wrapEl.appendChild(up);
         }
-
         const chip = document.createElement('div');
         chip.className = 'chip' + (c === activeCategory ? ' active' : '');
         chip.textContent = c;
@@ -518,7 +561,6 @@
           renderGrid();
         };
         wrapEl.appendChild(chip);
-
         if (sortMode && c !== 'Все') {
           const down = document.createElement('button');
           down.className = 'move';
@@ -527,7 +569,6 @@
           down.onclick = (e) => { e.stopPropagation(); moveCategory(c, 1); };
           wrapEl.appendChild(down);
         }
-
         wrap.appendChild(wrapEl);
       });
     }
@@ -577,7 +618,7 @@
       });
     }
 
-    // ---------- Детальный экран ----------
+    // ---------- Детали ----------
     const detail = document.getElementById('detail');
     const dTitle = document.getElementById('dTitle');
     const dDesc = document.getElementById('dDesc');
@@ -614,11 +655,7 @@
       if (isNaN(val) || val <= 0) return 1;
       return val / r.basePortions;
     }
-
-    function renderAll(r) {
-      renderIngredients(r);
-      renderHint(r);
-    }
+    function renderAll(r) { renderIngredients(r); renderHint(r); }
 
     function renderIngredients(r) {
       const factor = currentFactor(r);
@@ -656,10 +693,7 @@
     function promptRecalcFromIngredient(r, idx) {
       const ing = r.ingredients[idx];
       const base = ing.amount;
-      const input = prompt(
-        `Сколько у вас есть «${ing.name}»? (${base} ${ing.unit} в исходном рецепте)`,
-        base
-      );
+      const input = prompt(`Сколько у вас есть «${ing.name}»? (${base} ${ing.unit} в исходном рецепте)`, base);
       if (input === null) return;
       const val = parseFloat(String(input).replace(',', '.'));
       if (isNaN(val) || val <= 0) { alert('Введите положительное число'); return; }
@@ -681,7 +715,6 @@
       }
       return { value: fmt(amount), unit: unit };
     }
-
     function fmt(n) {
       if (n === 0) return '0';
       const rounded = Math.round(n * 100) / 100;
@@ -729,7 +762,6 @@
       currentRecipeId = null;
       overrideFactor = null;
     };
-
     document.getElementById('deleteBtn').onclick = () => {
       if (!currentRecipeId) return;
       if (!confirm('Удалить этот рецепт?')) return;
@@ -742,67 +774,235 @@
       renderGrid();
     };
 
-    // ---------- PDF через печать ----------
-    document.getElementById('pdfBtn').onclick = () => {
-      const r = recipes.find(x => x.id === currentRecipeId);
-      if (!r) return;
+    // ---------- PDF (jsPDF) ----------
+    function buildRecipePdf(r) {
+      const { jsPDF } = window.jspdf;
       const factor = currentFactor(r);
       const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
 
-      // Формируем печатную HTML-версию
+      const marginX = 18;
+      const pageW = 210;
+      const maxW = pageW - marginX * 2;
+      let y = 20;
+
+      function addText(text, size, style = 'normal', color = [43,43,43]) {
+        doc.setFont('helvetica', style);
+        doc.setFontSize(size);
+        doc.setTextColor(...color);
+        const lines = doc.splitTextToSize(text, maxW);
+        lines.forEach(line => {
+          if (y > 275) { doc.addPage(); y = 20; }
+          doc.text(line, marginX, y);
+          y += size * 0.42;
+        });
+      }
+
+      addText(r.title, 22, 'bold');
+      y += 1;
+      if (r.category) { addText(r.category, 11, 'normal', [138,138,138]); y += 1; }
+      if (r.description) { addText(r.description, 12, 'italic', [120,120,120]); }
+      y += 2;
+      addText(`Порции: ${fmt(portionsNow)} (изначально ${r.basePortions})`, 12, 'bold', [184,92,63]);
+      y += 4;
+
+      addText('Ингредиенты', 15, 'bold');
+      y += 1;
+      r.ingredients.forEach(ing => {
+        const scaled = ing.amount * factor;
+        const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
+        const line = `• ${ing.name} — ${value} ${unit}`;
+        addText(line, 12);
+      });
+
+      if (r.steps && r.steps.length) {
+        y += 4;
+        addText('Приготовление', 15, 'bold');
+        y += 1;
+        r.steps.forEach((s, i) => {
+          addText(`${i + 1}. ${s}`, 12);
+        });
+      }
+
+      y += 6;
+      addText('Cookly', 10, 'normal', [180,180,180]);
+
+      return { doc, fileName: `${sanitizeFileName(r.title)}.pdf` };
+    }
+
+    function sanitizeFileName(name) {
+      return String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'recipe';
+    }
+
+    document.getElementById('shareBtn').onclick = async () => {
+      const r = recipes.find(x => x.id === currentRecipeId);
+      if (!r) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        // fallback: открыть печатную версию
+        showToast('Нет PDF-библиотеки, открываю печать');
+        fallbackPrint(r);
+        return;
+      }
+      try {
+        const { doc, fileName } = buildRecipePdf(r);
+        const blob = doc.output('blob');
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: r.title });
+        } else if (navigator.share) {
+          // fallback: поделиться хотя бы текстом
+          const text = buildShareText(r);
+          await navigator.share({ title: r.title, text });
+        } else {
+          // крайний fallback: скачать
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = fileName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('Не удалось поделиться');
+      }
+    };
+
+    function buildShareText(r) {
+      const factor = currentFactor(r);
+      const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
+      let t = `${r.title}\nПорции: ${fmt(portionsNow)}\n\n`;
+      r.ingredients.forEach(ing => {
+        const scaled = ing.amount * factor;
+        const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
+        t += `• ${ing.name}: ${value} ${unit}\n`;
+      });
+      if (r.steps && r.steps.length) {
+        t += `\nПриготовление:\n`;
+        r.steps.forEach((s, i) => { t += `${i + 1}. ${s}\n`; });
+      }
+      return t;
+    }
+
+    function fallbackPrint(r) {
+      const factor = currentFactor(r);
+      const portionsNow = Math.round(r.basePortions * factor * 100) / 100;
       const ingRows = r.ingredients.map(ing => {
         const scaled = ing.amount * factor;
         const { value, unit } = formatAmountWithUnit(scaled, ing.unit || '');
-        return `<tr>
-          <td>${escapeHtml(ing.name)}</td>
-          <td style="text-align:right; white-space:nowrap;">${value} ${escapeHtml(unit)}</td>
-        </tr>`;
+        return `<tr><td>${escapeHtml(ing.name)}</td><td style="text-align:right">${value} ${escapeHtml(unit)}</td></tr>`;
       }).join('');
-
       const stepsHtml = (r.steps && r.steps.length)
-        ? `<h2>Приготовление</h2>
-           <ol>${r.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
+        ? `<h2>Приготовление</h2><ol>${r.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
         : '';
-
-      const html = `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><title>${escapeHtml(r.title)}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2b2b2b; max-width: 700px; margin: 24px auto; padding: 0 20px; }
-  h1 { font-size: 26px; margin: 0 0 6px; }
-  .cat { display: inline-block; font-size: 12px; background: #f0ece6; border-radius: 10px; padding: 3px 10px; color: #777; margin-bottom: 12px; }
-  .desc { color: #777; font-size: 14px; margin-bottom: 16px; }
-  .portions { font-size: 14px; color: #b85c3f; font-weight: 600; margin-bottom: 16px; }
-  h2 { font-size: 17px; margin: 22px 0 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  td { padding: 8px 4px; border-bottom: 1px solid #eee; }
-  ol { padding-left: 22px; font-size: 15px; line-height: 1.5; }
-  ol li { margin-bottom: 8px; }
-  .footer { margin-top: 28px; font-size: 12px; color: #bbb; text-align: center; }
-  @media print {
-    body { margin: 0; }
-  }
-</style></head><body>
-  <h1>${escapeHtml(r.title)}</h1>
-  ${r.category ? `<div class="cat">${escapeHtml(r.category)}</div>` : ''}
-  ${r.description ? `<div class="desc">${escapeHtml(r.description)}</div>` : ''}
-  <div class="portions">Порции: ${fmt(portionsNow)} (изначально ${r.basePortions})</div>
-  <h2>Ингредиенты</h2>
-  <table>${ingRows}</table>
-  ${stepsHtml}
-  <div class="footer">Cookly</div>
-  <script>
-    window.onload = function() {
-      setTimeout(function(){ window.print(); }, 250);
-    };
-  <\/script>
-</body></html>`;
-
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(r.title)}</title>
+        <style>body{font-family:-apple-system,sans-serif;max-width:700px;margin:24px auto;padding:0 20px;color:#2b2b2b}
+        h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;font-size:15px}
+        td{padding:8px 4px;border-bottom:1px solid #eee}ol{padding-left:22px;font-size:15px;line-height:1.5}
+        .meta{color:#777;font-size:14px;margin-bottom:12px}.portions{color:#b85c3f;font-weight:600;margin-bottom:16px}</style>
+        </head><body>
+        <h1>${escapeHtml(r.title)}</h1>
+        ${r.category ? `<div class="meta">${escapeHtml(r.category)}</div>` : ''}
+        ${r.description ? `<div class="meta">${escapeHtml(r.description)}</div>` : ''}
+        <div class="portions">Порции: ${fmt(portionsNow)} (изначально ${r.basePortions})</div>
+        <h2>Ингредиенты</h2><table>${ingRows}</table>${stepsHtml}
+        <script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script>
+        </body></html>`;
       const w = window.open('', '_blank');
-      if (!w) { alert('Разрешите всплывающие окна для этого сайта, чтобы создать PDF'); return; }
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
+      if (!w) { alert('Разрешите всплывающие окна'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
+    }
+
+    // ---------- Бэкап и восстановление ----------
+    document.getElementById('backupBtn').onclick = async () => {
+      const data = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        recipes,
+        categoryOrder
+      };
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const date = new Date().toISOString().slice(0, 10);
+      const fileName = `cookly-backup-${date}.json`;
+      const file = new File([blob], fileName, { type: 'application/json' });
+
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Cookly backup' });
+        } else {
+          // fallback: скачать
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = fileName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Файл сохранён');
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') {
+          console.error(e);
+          showToast('Не удалось сохранить');
+        }
+      }
     };
+
+    document.getElementById('restoreBtn').onclick = () => {
+      document.getElementById('restoreFile').click();
+    };
+
+    document.getElementById('restoreFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!data || !Array.isArray(data.recipes)) {
+            alert('Файл не похож на резервную копию Cookly');
+            return;
+          }
+          const replace = confirm(
+            `Найдено рецептов: ${data.recipes.length}.\n\n` +
+            `OK — ЗАМЕНИТЬ все текущие рецепты\n` +
+            `Отмена — ДОБАВИТЬ к текущим`
+          );
+          if (replace) {
+            recipes = data.recipes.map(r => ({
+              ...r,
+              category: r.category || '',
+              steps: r.steps || []
+            }));
+            categoryOrder = Array.isArray(data.categoryOrder) ? data.categoryOrder : [];
+          } else {
+            // добавляем, пропуская дубликаты по id
+            const existingIds = new Set(recipes.map(r => r.id));
+            data.recipes.forEach(r => {
+              if (!existingIds.has(r.id)) {
+                recipes.push({
+                  ...r,
+                  category: r.category || '',
+                  steps: r.steps || []
+                });
+              }
+            });
+            if (Array.isArray(data.categoryOrder)) {
+              data.categoryOrder.forEach(c => {
+                if (!categoryOrder.includes(c)) categoryOrder.push(c);
+              });
+            }
+          }
+          save(); saveOrder();
+          renderFilters(); renderGrid();
+          showToast('Восстановлено');
+        } catch (err) {
+          console.error(err);
+          alert('Не удалось прочитать файл');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
 
     // ---------- Модалка ----------
     const modal = document.getElementById('modal');
@@ -866,10 +1066,7 @@
 
     document.getElementById('addIngBtn').onclick = () => addIngRow();
     document.getElementById('addStepBtn').onclick = () => addStepRow();
-
-    document.getElementById('cancelBtn').onclick = () => {
-      modal.classList.remove('open');
-    };
+    document.getElementById('cancelBtn').onclick = () => { modal.classList.remove('open'); };
 
     document.getElementById('saveBtn').onclick = () => {
       const title = fTitle.value.trim();
@@ -893,14 +1090,7 @@
         if (v) steps.push(v);
       });
 
-      const data = {
-        title,
-        category: fCategory.value.trim(),
-        description: fDesc.value.trim(),
-        basePortions,
-        ingredients,
-        steps
-      };
+      const data = { title, category: fCategory.value.trim(), description: fDesc.value.trim(), basePortions, ingredients, steps };
 
       if (editingId) {
         const idx = recipes.findIndex(x => x.id === editingId);
@@ -909,14 +1099,11 @@
         recipes.push({ id: 'r_' + Date.now(), ...data });
       }
       save();
-      getOrderedCategories(); // синхронизировать порядок с новыми категориями
+      getOrderedCategories();
       modal.classList.remove('open');
       renderFilters();
       renderGrid();
-
-      if (editingId && currentRecipeId === editingId) {
-        openDetail(editingId);
-      }
+      if (editingId && currentRecipeId === editingId) openDetail(editingId);
     };
 
     document.getElementById('addBtn').onclick = () => openModal(null);
@@ -930,14 +1117,12 @@
       renderGrid();
     });
 
-    // ---------- Сортировка категорий ----------
     document.getElementById('sortToggle').onclick = () => {
       sortMode = !sortMode;
       document.getElementById('sortToggle').classList.toggle('active', sortMode);
       renderFilters();
     };
 
-    // ---------- Старт ----------
     load();
     renderFilters();
     renderGrid();
