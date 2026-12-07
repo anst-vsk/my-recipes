@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="icon.png" />
   <title>Cookly</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       --bg: #f7f5f2;
@@ -381,12 +382,22 @@
       transition: opacity 0.25s;
     }
     .toast.show { opacity: 1; }
+    .import-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: #fdf6f1;
+      border: 1px solid #f0d8cc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>Мои рецепты</h1>
+    <h1>Cookly</h1>
     <div class="header-actions">
       <button class="icon-btn" id="backupBtn" title="Сохранить копию" aria-label="Сохранить копию">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -395,7 +406,7 @@
           <path d="M9 14l3 3 3-3"/>
         </svg>
       </button>
-      <button class="icon-btn" id="restoreBtn" title="Восстановить из файла" aria-label="Восстановить из файла">
+      <button class="icon-btn" id="restoreBtn" title="Загрузить файл (бэкап или PDF)" aria-label="Загрузить файл">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <path d="M7 10l5 5 5-5"/>
@@ -485,6 +496,7 @@
   <div class="modal" id="modal">
     <div class="modal-content">
       <h2 id="modalTitle">Новый рецепт</h2>
+      <p class="import-note" id="importNote" style="display:none"></p>
       <div class="field">
         <label>Название</label>
         <input id="fTitle" placeholder="Например, Паста карбонара" />
@@ -519,7 +531,7 @@
     </div>
   </div>
 
-  <input type="file" id="restoreFile" accept="application/json,.json" style="display:none" />
+  <input type="file" id="restoreFile" accept=".json,.pdf,application/json,application/pdf" style="display:none" />
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1010,7 +1022,7 @@
       w.document.open(); w.document.write(html); w.document.close();
     }
 
-    // ---------- Бэкап и восстановление ----------
+    // ---------- Бэкап ----------
     document.getElementById('backupBtn').onclick = async () => {
       const data = {
         version: 1,
@@ -1037,13 +1049,24 @@
       showToast('Резервная копия скачана');
     };
 
+    // ---------- Универсальная кнопка загрузки (JSON или PDF) ----------
     document.getElementById('restoreBtn').onclick = () => {
       document.getElementById('restoreFile').click();
     };
 
-    document.getElementById('restoreFile').addEventListener('change', (e) => {
+    document.getElementById('restoreFile').addEventListener('change', async (e) => {
       const file = e.target.files[0];
+      e.target.value = '';
       if (!file) return;
+      const name = (file.name || '').toLowerCase();
+      if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+        await handlePdfImport(file);
+      } else {
+        handleJsonRestore(file);
+      }
+    });
+
+    function handleJsonRestore(file) {
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
@@ -1090,8 +1113,198 @@
         }
       };
       reader.readAsText(file);
-      e.target.value = '';
-    });
+    }
+
+    // ---------- Импорт из PDF ----------
+    async function extractPdfText(file) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let text = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        // Собираем строки по y-координате
+        const items = content.items;
+        const lines = new Map();
+        items.forEach(it => {
+          const y = Math.round(it.transform[5]);
+          if (!lines.has(y)) lines.set(y, []);
+          lines.get(y).push(it);
+        });
+        const sortedYs = Array.from(lines.keys()).sort((a, b) => b - a);
+        sortedYs.forEach(y => {
+          const parts = lines.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
+          const lineText = parts.map(p => p.str).join('').replace(/\s+/g, ' ').trim();
+          if (lineText) text += lineText + '\n';
+        });
+        text += '\n';
+      }
+      return text;
+    }
+
+    function parseCooklyPdfText(text) {
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return null;
+
+      // Индикатор нашего формата — есть строка "Ингредиенты"
+      const hasIngredientsHeader = lines.some(l => l === 'Ингредиенты');
+      if (!hasIngredientsHeader) return null;
+
+      const result = {
+        title: '',
+        category: '',
+        description: '',
+        basePortions: 1,
+        ingredients: [],
+        steps: []
+      };
+
+      // Название — первая строка
+      result.title = lines[0];
+
+      // Ищем «Порции: X (изначально Y)»
+      const portionsIdx = lines.findIndex(l => l.startsWith('Порции:'));
+      let categoryCandidate = '';
+      let descriptionLines = [];
+
+      // Всё, что между названием и "Порции:" — категория и/или описание
+      if (portionsIdx > 1) {
+        const middle = lines.slice(1, portionsIdx);
+        // Категория — обычно короткая строка до 30 символов, без точек
+        if (middle.length > 0) {
+          const first = middle[0];
+          if (first.length <= 40 && !first.endsWith('.')) {
+            categoryCandidate = first;
+            descriptionLines = middle.slice(1);
+          } else {
+            descriptionLines = middle;
+          }
+        }
+      }
+      result.category = categoryCandidate;
+      result.description = descriptionLines.join(' ').trim();
+
+      // Порции
+      if (portionsIdx >= 0) {
+        const m = lines[portionsIdx].match(/Порции:\s*([\d.,]+)\s*\(изначально\s*([\d.,]+)\)/);
+        if (m) {
+          result.basePortions = parseFloat(m[2].replace(',', '.')) || 1;
+        }
+      }
+
+      // Ингредиенты — от "Ингредиенты" до "Приготовление" или конца
+      const ingStart = lines.findIndex(l => l === 'Ингредиенты');
+      let ingEnd = lines.findIndex(l => l === 'Приготовление');
+      if (ingEnd < 0) ingEnd = lines.length;
+
+      const ingLines = lines.slice(ingStart + 1, ingEnd);
+      ingLines.forEach(raw => {
+        // Формат: "• Название — Кол-во Ед."
+        const line = raw.replace(/^[•\-\u2022]\s*/, '');
+        const m = line.match(/^(.+?)\s*[—–-]\s*([\d.,]+)\s*(.+)$/);
+        if (!m) return;
+        const name = m[1].trim();
+        const amount = parseFloat(m[2].replace(',', '.'));
+        const unit = m[3].trim();
+        if (!name || isNaN(amount)) return;
+        // Если единица — кг/л, переводим в г/мл для хранения
+        let finalUnit = unit;
+        let finalAmount = amount;
+        if (unit === 'кг') { finalUnit = 'г'; finalAmount = amount * 1000; }
+        else if (unit === 'л') { finalUnit = 'мл'; finalAmount = amount * 1000; }
+        else if (!UNITS.includes(unit)) {
+          // Нестандартная единица — сохраним как есть, но пометим
+          finalUnit = unit;
+        }
+        result.ingredients.push({ name, amount: finalAmount, unit: finalUnit });
+      });
+
+      // Шаги — от "Приготовление" (если есть) до "Cookly"
+      if (ingEnd < lines.length) {
+        const cooklyIdx = lines.findIndex((l, i) => i > ingEnd && l === 'Cookly');
+        const stepsEnd = cooklyIdx > 0 ? cooklyIdx : lines.length;
+        const stepLines = lines.slice(ingEnd + 1, stepsEnd);
+        stepLines.forEach(raw => {
+          const m = raw.match(/^(\d+)\.\s*(.+)$/);
+          if (m) {
+            result.steps.push(m[2].trim());
+          } else if (raw.trim()) {
+            // Продолжение предыдущего шага (перенос строки)
+            if (result.steps.length > 0) {
+              result.steps[result.steps.length - 1] += ' ' + raw.trim();
+            }
+          }
+        });
+      }
+
+      return result;
+    }
+
+    async function handlePdfImport(file) {
+      try {
+        if (!window.pdfjsLib) {
+          alert('PDF-модуль ещё не загрузился. Попробуйте через пару секунд.');
+          return;
+        }
+        // Указываем worker (нужен для pdf.js)
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        showToast('Читаю PDF...');
+        const text = await extractPdfText(file);
+        const parsed = parseCooklyPdfText(text);
+
+        if (!parsed) {
+          alert('Не удалось распознать рецепт. Похоже, это PDF не из Cookly или он повреждён.');
+          return;
+        }
+        if (parsed.ingredients.length === 0) {
+          alert('В PDF не найдено ингредиентов. Возможно, формат не распознан.');
+          return;
+        }
+
+        openModalFromImport(parsed);
+        showToast('Рецепт распознан, проверьте поля');
+      } catch (err) {
+        console.error(err);
+        alert('Ошибка при чтении PDF: ' + (err.message || err));
+      }
+    }
+
+    // Открыть модалку с уже заполненными полями (для импорта)
+    function openModalFromImport(parsed) {
+      editingId = null;
+      document.getElementById('modalTitle').textContent = 'Импорт рецепта из PDF';
+      const noteEl = document.getElementById('importNote');
+      noteEl.style.display = 'block';
+      noteEl.textContent = 'Рецепт распознан из PDF. Проверьте поля и поправьте, если что-то не так, затем нажмите «Сохранить».';
+
+      fTitle.value = parsed.title || '';
+      fCategory.value = parsed.category || '';
+      fDesc.value = parsed.description || '';
+      fBasePortions.value = parsed.basePortions || 1;
+      ingEditList.innerHTML = '';
+      stepEditList.innerHTML = '';
+
+      const ings = parsed.ingredients.length ? parsed.ingredients : [{ name: '', amount: '', unit: 'г' }];
+      ings.forEach(ing => {
+        // Если единица не из списка — добавим как есть
+        addIngRow({
+          name: ing.name,
+          amount: ing.amount,
+          unit: UNITS.includes(ing.unit) ? ing.unit : (ing.unit || 'г')
+        });
+      });
+
+      (parsed.steps || []).forEach(s => addStepRow(s));
+      if (!parsed.steps || parsed.steps.length === 0) {
+        // хотя бы одно пустое поле для удобства
+        // (не добавляем автоматически, чтобы не мешать)
+      }
+
+      renderCategoryDatalist();
+      modal.classList.add('open');
+    }
 
     // ---------- Модалка ----------
     const modal = document.getElementById('modal');
@@ -1103,10 +1316,12 @@
     const ingEditList = document.getElementById('ingEditList');
     const stepEditList = document.getElementById('stepEditList');
     const categoryList = document.getElementById('categoryList');
+    const importNote = document.getElementById('importNote');
 
     function openModal(recipe) {
       editingId = recipe ? recipe.id : null;
       modalTitle.textContent = recipe ? 'Редактировать рецепт' : 'Новый рецепт';
+      importNote.style.display = 'none';
       fTitle.value = recipe ? recipe.title : '';
       fCategory.value = recipe ? (recipe.category || '') : '';
       fDesc.value = recipe ? (recipe.description || '') : '';
@@ -1129,9 +1344,17 @@
     function addIngRow(ing = { name: '', amount: '', unit: 'г' }) {
       const row = document.createElement('div');
       row.className = 'ing-edit-row';
-      const unitOptions = UNITS.map(u =>
-        `<option value="${escapeHtml(u)}" ${u === ing.unit ? 'selected' : ''}>${escapeHtml(u)}</option>`
-      ).join('');
+      let unit = ing.unit || 'г';
+      // Если единицы нет в списке — добавим опцию «как есть»
+      let unitOptions;
+      if (UNITS.includes(unit)) {
+        unitOptions = UNITS.map(u =>
+          `<option value="${escapeHtml(u)}" ${u === unit ? 'selected' : ''}>${escapeHtml(u)}</option>`
+        ).join('');
+      } else {
+        unitOptions = `<option value="${escapeHtml(unit)}" selected>${escapeHtml(unit)}</option>` +
+          UNITS.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+      }
       row.innerHTML = `
         <input class="ing-name" placeholder="Ингредиент" value="${escapeHtml(ing.name || '')}" />
         <input class="ing-amount" type="number" step="0.1" placeholder="Кол-во" value="${ing.amount || ''}" />
@@ -1193,6 +1416,7 @@
       renderFilters();
       renderGrid();
       if (editingId && currentRecipeId === editingId) openDetail(editingId);
+      else if (!editingId) showToast('Рецепт добавлен');
     };
 
     document.getElementById('addBtn').onclick = () => openModal(null);
